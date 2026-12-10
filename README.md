@@ -47,6 +47,16 @@ npm run dev
 - `npm run preview` — Preview production build locally
 - `npm test` — Run unit tests with Vitest
 
+## Hosting (Easypanel / Docker)
+
+The repository includes a multi-stage [`Dockerfile`](./Dockerfile) that builds the static bundle and serves it via Nginx on port `80`:
+
+1. Create a new **App** service in Easypanel.
+2. Under **Source → GitHub**, select `sah-ban/direct-casts-viewer` (`main` branch).
+3. Under **Build**, choose **Dockerfile** (`Dockerfile` at repo root).
+4. Under **Domains**, add your domain pointing to port **`80`** (HTTPS enabled).
+5. Click **Deploy**.
+
 ## License
 
 [MIT](./LICENSE)
