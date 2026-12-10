@@ -238,3 +238,39 @@ export function getPeerFids(
   if (!resolvedFid) return conversation.folderFids
   return conversation.folderFids.filter((fid) => fid !== resolvedFid)
 }
+
+function extractUsernameForUrl(candidate: string): string | null {
+  const trimmed = candidate.trim()
+  if (!trimmed || /\s/.test(trimmed)) return null
+  const clean = trimmed.replace(/^@+/, '')
+  if (!clean) return null
+  return clean
+}
+
+/**
+ * Returns the Farcaster profile URL (https://farcaster.xyz/<username>) for a 1:1 conversation.
+ */
+export function getFarcasterProfileUrl(
+  conversation: Conversation,
+  identity: IdentityConfig,
+): string | null {
+  if (conversation.folderFids.length > 2 || conversation.participants.length > 2) {
+    return null
+  }
+
+  const titleHandle = extractUsernameForUrl(conversation.title)
+  if (titleHandle) {
+    return `https://farcaster.xyz/${encodeURIComponent(titleHandle)}`
+  }
+
+  const myNorm = identity.resolvedHandle ? normalizeHandle(identity.resolvedHandle) : null
+  for (const participant of conversation.participants) {
+    if (myNorm && normalizeHandle(participant) === myNorm) continue
+    const handle = extractUsernameForUrl(participant)
+    if (handle) {
+      return `https://farcaster.xyz/${encodeURIComponent(handle)}`
+    }
+  }
+
+  return null
+}

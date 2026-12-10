@@ -2,6 +2,7 @@ import React, { useMemo } from 'react'
 import {
   ArrowUpDown,
   Clock,
+  ExternalLink,
   FolderArchive,
   Inbox,
   MailQuestion,
@@ -18,7 +19,7 @@ import type {
   IdentityConfig,
   LoadedArchive,
 } from '../types/chat'
-import { isMessageFromMe } from '../lib/identity'
+import { getFarcasterProfileUrl, isMessageFromMe } from '../lib/identity'
 import {
   formatFolderLabel,
   formatSidebarTimestamp,
@@ -290,59 +291,78 @@ export const ConversationList: React.FC<ConversationListProps> = ({
               : lastMsg
                 ? `${lastFromMe ? 'You: ' : ''}${lastMsg.text}`
                 : 'No messages'
+            const farcasterUrl = getFarcasterProfileUrl(conv, identity)
 
             return (
-              <button
+              <div
                 key={conv.id}
-                type="button"
-                onClick={() => onSelect(conv.id)}
-                className={`w-full text-left px-3.5 py-3 flex items-start gap-3 transition cursor-pointer ${
+                className={`group relative flex items-start border-l-2 transition ${
                   isSelected
-                    ? 'bg-violet-500/10 dark:bg-violet-500/15 border-l-2 border-l-violet-500'
-                    : 'hover:bg-zinc-50 dark:hover:bg-zinc-900/60 border-l-2 border-l-transparent'
+                    ? 'bg-violet-500/10 dark:bg-violet-500/15 border-l-violet-500'
+                    : 'hover:bg-zinc-50 dark:hover:bg-zinc-900/60 border-l-transparent'
                 }`}
               >
-                <div
-                  className={`w-10 h-10 rounded-full bg-gradient-to-br ${getAvatarGradient(conv.title)} flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-sm`}
+                <button
+                  type="button"
+                  onClick={() => onSelect(conv.id)}
+                  className="w-full text-left px-3.5 py-3 flex items-start gap-3 cursor-pointer"
                 >
-                  {getInitials(conv.title)}
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-sm truncate text-zinc-900 dark:text-zinc-100">
-                      {conv.title}
-                    </span>
-                    <span className="text-[11px] text-zinc-400 dark:text-zinc-500 shrink-0">
-                      {formatSidebarTimestamp(conv.lastMessageAt, timezoneMode)}
-                    </span>
+                  <div
+                    className={`w-10 h-10 rounded-full bg-gradient-to-br ${getAvatarGradient(conv.title)} flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-sm`}
+                  >
+                    {getInitials(conv.title)}
                   </div>
 
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
-                    {previewText}
-                  </p>
-
-                  <div className="flex items-center gap-1.5 mt-1.5">
-                    <span
-                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium ${
-                        conv.folder === 'request'
-                          ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400'
-                      }`}
-                    >
-                      {formatFolderLabel(conv.folder)}
-                    </span>
-                    <span className="text-[10px] text-zinc-400 dark:text-zinc-500">
-                      {conv.messages.length} {conv.messages.length === 1 ? 'msg' : 'msgs'}
-                    </span>
-                    {matchCount > 0 && (
-                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-600 dark:text-violet-300">
-                        {matchCount} {matchCount === 1 ? 'match' : 'matches'}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-sm truncate text-zinc-900 dark:text-zinc-100">
+                        {conv.title}
                       </span>
-                    )}
+                      <span className="text-[11px] text-zinc-400 dark:text-zinc-500 shrink-0">
+                        {formatSidebarTimestamp(conv.lastMessageAt, timezoneMode)}
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate mt-0.5 pr-6">
+                      {previewText}
+                    </p>
+
+                    <div className="flex items-center gap-1.5 mt-1.5">
+                      <span
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium ${
+                          conv.folder === 'request'
+                            ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                            : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400'
+                        }`}
+                      >
+                        {formatFolderLabel(conv.folder)}
+                      </span>
+                      <span className="text-[10px] text-zinc-400 dark:text-zinc-500">
+                        {conv.messages.length} {conv.messages.length === 1 ? 'msg' : 'msgs'}
+                      </span>
+                      {matchCount > 0 && (
+                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-600 dark:text-violet-300">
+                          {matchCount} {matchCount === 1 ? 'match' : 'matches'}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </button>
+                </button>
+
+                {farcasterUrl && (
+                  <a
+                    href={farcasterUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    title={`Open ${conv.title} in Farcaster`}
+                    aria-label={`Open ${conv.title} in Farcaster`}
+                    className="opacity-0 group-hover:opacity-100 focus:opacity-100 absolute right-2.5 bottom-2.5 p-1.5 rounded-lg bg-white/90 dark:bg-zinc-900/90 border border-zinc-200 dark:border-zinc-700 text-zinc-500 hover:text-violet-600 dark:text-zinc-400 dark:hover:text-violet-400 shadow-xs transition"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+              </div>
             )
           })
         )}

@@ -5,7 +5,7 @@ import {
   parseChatText,
   parseFolderName,
 } from '../parser'
-import { isMessageFromMe, resolveIdentity } from '../identity'
+import { getFarcasterProfileUrl, isMessageFromMe, resolveIdentity } from '../identity'
 import { importZipFile } from '../archive'
 import type { Conversation } from '../../types/chat'
 
@@ -137,6 +137,19 @@ describe('resolveIdentity & isMessageFromMe', () => {
     const identity = resolveIdentity([conv], '@cashlessman.eth, @oldhandle')
     expect(isMessageFromMe(conv.messages[0], conv, identity)).toBe(true)
     expect(isMessageFromMe(conv.messages[1], conv, identity)).toBe(false)
+  })
+
+  it('builds Farcaster profile URLs for 1:1 conversations and skips groups', () => {
+    const dm = makeConv('1', '@balajis.eth', ['268438', '37'], ['@cashlessman.eth', '@balajis.eth'])
+    const group = makeConv('g1', 'Founders Group', ['268438', '10', '20'], [
+      '@alice',
+      '@bob',
+      '@cashlessman.eth',
+    ])
+    const identity = resolveIdentity([dm], '268438')
+
+    expect(getFarcasterProfileUrl(dm, identity)).toBe('https://farcaster.xyz/balajis.eth')
+    expect(getFarcasterProfileUrl(group, identity)).toBeNull()
   })
 })
 

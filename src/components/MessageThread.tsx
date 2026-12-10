@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronUp,
   Download,
+  ExternalLink,
   FileCode2,
   MessageSquareText,
   Paperclip,
@@ -11,7 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import type { ChatMessage, Conversation, IdentityConfig } from '../types/chat'
-import { getPeerFids, isMessageFromMe } from '../lib/identity'
+import { getFarcasterProfileUrl, getPeerFids, isMessageFromMe } from '../lib/identity'
 import { formatHandle } from '../lib/parser'
 import {
   conversationToMarkdown,
@@ -161,6 +162,7 @@ export const MessageThread: React.FC<MessageThreadProps> = ({
   const hiddenCount = Math.max(0, totalMessages - visibleCount)
   const visibleMessages = conversation.messages.slice(hiddenCount)
   const peerFids = getPeerFids(conversation, identity.resolvedFid)
+  const farcasterUrl = getFarcasterProfileUrl(conversation, identity)
 
   const handleExportMarkdown = () => {
     const md = conversationToMarkdown(conversation, timezoneMode)
@@ -225,6 +227,19 @@ export const MessageThread: React.FC<MessageThreadProps> = ({
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
+          {farcasterUrl && (
+            <a
+              href={farcasterUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Open profile in Farcaster"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium hover:bg-violet-500/10 text-violet-600 dark:text-violet-400 transition"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Farcaster</span>
+            </a>
+          )}
+
           <button
             type="button"
             onClick={() => {
