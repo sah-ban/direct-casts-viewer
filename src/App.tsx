@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { importFileList, importZipFile, revokeArchiveUrls } from './lib/archive'
 import { extractDroppedInput } from './lib/drop'
 import type { TimezoneMode } from './lib/format'
 import { collectSenders, resolveIdentity } from './lib/identity'
 import { createSampleArchive } from './lib/sample'
 import type { FolderCategory, LoadedArchive } from './types/chat'
+import { ConfirmLeaveModal } from './components/ConfirmLeaveModal'
 import { ConversationList, type SortMode } from './components/ConversationList'
 import { ImportScreen } from './components/ImportScreen'
 import { MessageThread } from './components/MessageThread'
@@ -24,6 +25,8 @@ export function App() {
   const [error, setError] = useState<string | null>(null)
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
   const [mobileShowThread, setMobileShowThread] = useState(false)
+  const [leavePromptMode, setLeavePromptMode] = useState<'reset' | 'back' | null>(null)
+  const hasHistoryGuardRef = useRef(false)
 
   const [identityInput, setIdentityInput] = useState<string>(() => {
     try {
@@ -128,7 +131,7 @@ export function App() {
     loadArchive(sample)
   }
 
-  const handleResetArchive = () => {
+  const performResetArchive = useCallback(() => {
     setArchive((prev) => {
       revokeArchiveUrls(prev)
       return null
@@ -136,6 +139,61 @@ export function App() {
     setSelectedId(null)
     setError(null)
     setMobileShowThread(false)
+    setLeavePromptMode(null)
+  }, [])
+
+  // Warn before closing tab or refreshing while an archive is loaded
+  useEffect(() => {
+    if (!archive) return
+
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
+  }, [archive])
+
+  // Intercept browser Back navigation while an archive is loaded
+  useEffect(() => {
+    if (!archive) {
+      hasHistoryGuardRef.current = false
+      return
+    }
+
+    if (!hasHistoryGuardRef.current) {
+      window.history.pushState({ dcViewerGuard: true }, '')
+      hasHistoryGuardRef.current = true
+    }
+
+    const handlePopState = () => {
+      hasHistoryGuardRef.current = false
+
+      if (window.innerWidth < 768 && mobileShowThread) {
+        setMobileShowThread(false)
+        window.history.pushState({ dcViewerGuard: true }, '')
+        hasHistoryGuardRef.current = true
+        return
+      }
+
+      setLeavePromptMode('back')
+    }
+
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [archive, mobileShowThread])
+
+  const handleStayInArchive = () => {
+    if (leavePromptMode === 'back' && !hasHistoryGuardRef.current) {
+      window.history.pushState({ dcViewerGuard: true }, '')
+      hasHistoryGuardRef.current = true
+    }
+    setLeavePromptMode(null)
+  }
+
+  const handleResetArchive = () => {
+    setLeavePromptMode('reset')
   }
 
   const identity = useMemo(
@@ -239,6 +297,13 @@ export function App() {
         onIdentityInputChange={setIdentityInput}
         identity={identity}
         senders={senders}
+      />
+
+      <ConfirmLeaveModal
+        isOpen={leavePromptMode !== null}
+        archiveName={archive.name}
+        onStay={handleStayInArchive}
+        onConfirmLeave={performResetArchive}
       />
     </div>
   )
