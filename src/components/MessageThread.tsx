@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import type { ChatMessage, Conversation, IdentityConfig } from '../types/chat'
 import { getPeerFids, isMessageFromMe } from '../lib/identity'
+import { formatHandle } from '../lib/parser'
 import {
   conversationToMarkdown,
   formatDateDivider,
@@ -28,6 +29,7 @@ interface MessageThreadProps {
   identity: IdentityConfig
   timezoneMode: TimezoneMode
   globalSearchQuery: string
+  onSetIdentityHandle?: (handle: string) => void
   onBack?: () => void
 }
 
@@ -83,6 +85,7 @@ export const MessageThread: React.FC<MessageThreadProps> = ({
   identity,
   timezoneMode,
   globalSearchQuery,
+  onSetIdentityHandle,
   onBack,
 }) => {
   const [showSearch, setShowSearch] = useState(false)
@@ -401,14 +404,26 @@ export const MessageThread: React.FC<MessageThreadProps> = ({
                         if (el) msgRefs.current.set(msg.id, el)
                         else msgRefs.current.delete(msg.id)
                       }}
-                      className={`flex flex-col ${isMe ? 'items-end' : 'items-start'} ${
+                      className={`group/sender flex flex-col ${isMe ? 'items-end' : 'items-start'} ${
                         sameSenderAsPrev ? 'mt-0.5' : 'mt-3'
                       }`}
                     >
                       {!sameSenderAsPrev && (
-                        <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 px-1 mb-1">
-                          {msg.sender}
-                        </span>
+                        <div className="flex items-center gap-2 px-1 mb-1">
+                          <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                            {msg.sender}
+                          </span>
+                          {!isMe && onSetIdentityHandle && (
+                            <button
+                              type="button"
+                              onClick={() => onSetIdentityHandle(formatHandle(msg.sender))}
+                              title={`Align ${msg.sender} messages to the right as You`}
+                              className="opacity-0 group-hover/sender:opacity-100 focus:opacity-100 text-[10px] font-medium px-1.5 py-0.5 rounded bg-zinc-200/80 dark:bg-zinc-800 hover:bg-violet-500/20 hover:text-violet-600 dark:hover:text-violet-300 text-zinc-500 dark:text-zinc-400 transition cursor-pointer"
+                            >
+                              Set as me
+                            </button>
+                          )}
+                        </div>
                       )}
 
                       <div

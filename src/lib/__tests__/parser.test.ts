@@ -115,6 +115,29 @@ describe('resolveIdentity & isMessageFromMe', () => {
     expect(identity.resolvedFid).toBe('268438')
     expect(identity.resolvedHandle).toBe('@cashlessman.eth')
   })
+
+  it('ignores group chats during 1:1 handle detection and handles renamed accounts', () => {
+    const groupConv = makeConv('g1', 'Founders Group', ['268438', '10', '20'], [
+      '@alice',
+      '@bob',
+      '@cashlessman.eth',
+    ])
+    const dm1 = makeConv('1', '@balajis.eth', ['268438', '37'], ['@cashlessman.eth', '@balajis.eth'])
+    const dm2 = makeConv('2', '@dwr.eth', ['268438', '3'], ['@oldcashless', '@dwr.eth'])
+
+    const identity = resolveIdentity([groupConv, dm1, dm2], '268438')
+    expect(identity.resolvedHandle).toBe('@cashlessman.eth')
+    // Older 1:1 chat with renamed handle still recognizes non-peer sender as Me
+    expect(isMessageFromMe(dm2.messages[0], dm2, identity)).toBe(true)
+    expect(isMessageFromMe(dm2.messages[1], dm2, identity)).toBe(false)
+  })
+
+  it('supports comma-separated manual handles', () => {
+    const conv = makeConv('1', '@balajis.eth', ['268438', '37'], ['@oldhandle', '@balajis.eth'])
+    const identity = resolveIdentity([conv], '@cashlessman.eth, @oldhandle')
+    expect(isMessageFromMe(conv.messages[0], conv, identity)).toBe(true)
+    expect(isMessageFromMe(conv.messages[1], conv, identity)).toBe(false)
+  })
 })
 
 describe('importZipFile', () => {

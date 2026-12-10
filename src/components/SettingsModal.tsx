@@ -79,6 +79,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {identity.resolvedHandle ?? 'Not detected'}
               </strong>
               {identity.resolvedFid && ` (FID ${identity.resolvedFid})`}
+              <span className="block mt-0.5 text-[11px] text-zinc-400 dark:text-zinc-500">
+                Tip: you can enter multiple comma-separated handles if you renamed your account.
+              </span>
             </p>
           </div>
 

@@ -90,30 +90,37 @@ export function resolveIdentity(
   const detectedFid = detectOwnerFid(conversations)
   const resolvedFid = isNumericInput ? trimmed : detectedFid
 
-  // Case 1: User explicitly entered a handle (e.g. "@cashlessman.eth" or "cashlessman.eth")
+  // Case 1: User explicitly entered one or more handles (e.g. "@cashlessman.eth" or "@a, @b")
   if (trimmed && !isNumericInput) {
+    const firstHandle = trimmed
+      .split(',')
+      .map((s) => s.trim())
+      .find(Boolean)
     return {
       userInput,
       resolvedFid,
-      resolvedHandle: formatHandle(trimmed),
+      resolvedHandle: firstHandle ? formatHandle(firstHandle) : null,
       isManualHandle: true,
     }
   }
 
-  // Case 2: Infer handle from conversations where folder title is the peer (e.g. "@balajis.eth (268438-37)")
+  // Case 2: Infer handle from 1:1 conversations where folder title is the peer (e.g. "@balajis.eth (268438-37)")
   // Any sender in that conversation whose handle != folder title is a candidate for "Me".
-  const candidateScores = new Map<string, { handle: string; score: number }>()
+  const candidateScores = new Map<
+    string,
+    { handle: string; convCount: number; msgCount: number }
+  >()
 
   for (const conv of conversations) {
-    // If we know resolvedFid and folder lists FIDs, prioritize conversations that include resolvedFid
-    if (resolvedFid && conv.folderFids.length > 0 && !conv.folderFids.includes(resolvedFid)) {
+    // Skip group chats for peer-exclusion heuristic
+    if (conv.folderFids.length > 2 || conv.participants.length > 2) continue
+
+    // If we know resolvedFid, only use 1:1 folders that include resolvedFid
+    if (resolvedFid && !conv.folderFids.includes(resolvedFid)) {
       continue
     }
 
     const peerNorm = normalizeHandle(conv.title)
-    // Skip group chats (more than 2 FIDs) for peer-exclusion heuristic
-    if (conv.folderFids.length > 2) continue
-
     const nonPeerSenders = new Set<string>()
     for (const participant of conv.participants) {
       const pNorm = normalizeHandle(participant)
@@ -125,16 +132,26 @@ export function resolveIdentity(
     for (const norm of nonPeerSenders) {
       const original =
         conv.participants.find((p) => normalizeHandle(p) === norm) ?? norm
+      const msgCountInConv = conv.messages.filter(
+        (m) => !m.isSystem && normalizeHandle(m.sender) === norm,
+      ).length
       const existing = candidateScores.get(norm)
       if (existing) {
-        existing.score += 1
+        existing.convCount += 1
+        existing.msgCount += msgCountInConv
       } else {
-        candidateScores.set(norm, { handle: original, score: 1 })
+        candidateScores.set(norm, {
+          handle: original,
+          convCount: 1,
+          msgCount: msgCountInConv,
+        })
       }
     }
   }
 
-  const ranked = Array.from(candidateScores.values()).sort((a, b) => b.score - a.score)
+  const ranked = Array.from(candidateScores.values()).sort(
+    (a, b) => b.convCount - a.convCount || b.msgCount - a.msgCount,
+  )
   const inferredHandle = ranked[0]?.handle ? formatHandle(ranked[0].handle) : null
 
   return {
@@ -143,6 +160,14 @@ export function resolveIdentity(
     resolvedHandle: inferredHandle,
     isManualHandle: false,
   }
+}
+
+function getManualHandles(identity: IdentityConfig): string[] {
+  if (!identity.isManualHandle) return []
+  return identity.userInput
+    .split(',')
+    .map((s) => normalizeHandle(s))
+    .filter(Boolean)
 }
 
 /**
@@ -158,13 +183,46 @@ export function isMessageFromMe(
   const senderNorm = normalizeHandle(message.sender)
   if (!senderNorm) return false
 
-  if (identity.resolvedHandle) {
-    return senderNorm === normalizeHandle(identity.resolvedHandle)
+  if (identity.isManualHandle) {
+    const manualHandles = getManualHandles(identity)
+    if (manualHandles.length > 0) {
+      return manualHandles.includes(senderNorm)
+    }
   }
 
-  // Fallback for single 1:1 conversation if no handle resolved yet
-  if (conversation.folderFids.length === 2 && conversation.title.startsWith('@')) {
-    return senderNorm !== normalizeHandle(conversation.title)
+  if (identity.resolvedHandle) {
+    const resolvedNorm = normalizeHandle(identity.resolvedHandle)
+    if (senderNorm === resolvedNorm) return true
+
+    // In auto mode, if this is a 1:1 conversation where resolvedHandle doesn't appear
+    // (e.g. user changed handle in older chats) and the folder title matches a participant,
+    // treat the non-peer participant as "Me".
+    const resolvedPresent = conversation.participants.some(
+      (p) => normalizeHandle(p) === resolvedNorm,
+    )
+    if (
+      !resolvedPresent &&
+      conversation.folderFids.length === 2 &&
+      conversation.participants.length <= 2
+    ) {
+      const peerNorm = normalizeHandle(conversation.title)
+      const peerPresent = conversation.participants.some(
+        (p) => normalizeHandle(p) === peerNorm,
+      )
+      if (peerPresent) {
+        return senderNorm !== peerNorm
+      }
+    }
+
+    return false
+  }
+
+  // Fallback for 1:1 conversation if no handle resolved yet
+  if (conversation.folderFids.length === 2 && conversation.participants.length <= 2) {
+    const peerNorm = normalizeHandle(conversation.title)
+    if (peerNorm) {
+      return senderNorm !== peerNorm
+    }
   }
 
   return false

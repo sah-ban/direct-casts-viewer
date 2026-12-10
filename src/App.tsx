@@ -227,6 +227,7 @@ export function App() {
           identity={identity}
           timezoneMode={timezoneMode}
           globalSearchQuery={searchQuery}
+          onSetIdentityHandle={(handle) => setIdentityInput(handle)}
           onBack={() => setMobileShowThread(false)}
         />
       </div>
