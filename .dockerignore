@@ -1,7 +1,10 @@
-node_modules
-dist
-.git
-.gitignore
-*.zip
-*.log
-.DS_Store
+**
+!package.json
+!package-lock.json
+!src/
+!src/**
+!tsconfig.json
+!vite.config.ts
+!index.html
+!nginx.conf
+**/.env*

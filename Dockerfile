@@ -1,26 +1,17 @@
 FROM node:22-alpine AS builder
 WORKDIR /app
-
 COPY package.json package-lock.json ./
-RUN npm ci
-
+RUN npm ci --no-audit --no-fund
 COPY . .
-RUN npm run build
+RUN npm test -- --maxWorkers=1 && npm run build
 
-FROM nginx:alpine
-COPY --from=builder /app/dist /usr/share/nginx/html
-
-RUN printf 'server {\n\
-  listen 80;\n\
-  server_name _;\n\
-  root /usr/share/nginx/html;\n\
-  index index.html;\n\
-  gzip on;\n\
-  gzip_types text/plain text/css application/javascript application/json image/svg+xml;\n\
-  location / {\n\
-    try_files $uri $uri/ /index.html;\n\
-  }\n\
-}\n' > /etc/nginx/conf.d/default.conf
-
+FROM nginx:alpine-slim
+RUN apk upgrade --no-cache
+COPY nginx.conf /etc/nginx/nginx.conf
+COPY --from=builder /app/dist /app/dist
+USER nginx
 EXPOSE 80
-CMD ["nginx", "-g", "daemon off;"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+  CMD ["wget", "-q", "--spider", "http://127.0.0.1/healthz"]
+ENTRYPOINT ["nginx"]
+CMD ["-g", "daemon off;"]
